@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar no atendimento</title>
+{% include "_cabeca.html" %}
+</head>
+<body>
+<header class="topo">
+  {% include "_topo.html" %}
+</header>
+<main class="entrada">
+  <section class="cartao">
+    <h2>Entrar com CPF</h2>
+    {% if erro %}<p class="aviso" role="alert">{{ erro }}</p>{% endif %}
+    <form method="post" id="login">
+      <input type="hidden" name="csrf" value="{{ csrf() }}">
+      <label>CPF <input name="cpf" value="{{ cpf }}" inputmode="numeric" autocomplete="username" maxlength="14" placeholder="000.000.000-00" required autofocus></label>
+      <label>Senha <input name="senha" type="password" autocomplete="current-password" maxlength="100" required></label>
+      <button class="acao">Entrar</button>
+    </form>
+  </section>
+  {% if demo %}<section class="cartao">
+    <h2>Contas de demonstração</h2>
+    <p class="nota">Os dados são fictícios. Não use seu CPF real aqui. Escolha uma conta para preencher o formulário.</p>
+    {% for nome, n in demo %}<p class="demo"><button class="leve" type="button" data-cpf="{{ n }}">{{ nome }}</button><span>CPF {{ n }}</span></p>{% endfor %}
+    <p class="nota">Senha das duas contas: {{ senha_demo }}</p>
+  </section>{% endif %}
+  <script>
+    const f = document.getElementById("login");
+    f.cpf.oninput = () => { const n = f.cpf.value.replace(/\D/g, "").slice(0, 11); f.cpf.value = n.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3}\.\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, (m, a, b) => n.length > 9 ? a + "-" + b : m); };
+    document.querySelectorAll("[data-cpf]").forEach(b => b.onclick = () => { f.cpf.value = b.dataset.cpf; f.senha.value = "{{ senha_demo if demo }}"; f.querySelector(".acao").focus(); });
+  </script>
+</main>
+</body></html>

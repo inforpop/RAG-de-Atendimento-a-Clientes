@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG de Atendimento a Clientes</title>
+{% include "_cabeca.html" %}
+</head>
+<body data-csrf="{{ csrf() }}" data-atraso="{{ exemplo.atraso }}" data-nota="{{ exemplo.nota }}">
+<header class="topo">
+  {% include "_topo.html" %}
+  <div class="abas" role="tablist" aria-label="Modo de computação">
+    <button role="tab" id="aba-classica" aria-controls="p-classica" aria-selected="true">Computação Clássica</button>
+    <button role="tab" id="aba-quantica" aria-controls="p-quantica" aria-selected="false" tabindex="-1">Computação Quântica</button>
+    <form class="conta" method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><span>{{ usuario.nome }}{% if not gestor %}, CPF {{ cpf }}{% endif %}</span><button>Sair</button></form>
+  </div>
+</header>
+
+{% macro atendimento(modo) %}
+<section class="chat" data-modo="{{ modo }}">
+  <div class="cartao pergunta">
+    <h2>{{ 'Atender cliente' if gestor else 'Fale com o atendimento' }}</h2>
+    <form>
+      <label for="q-{{ modo }}">{{ 'Mensagem do cliente' if gestor else 'Sua mensagem' }}</label>
+      <textarea id="q-{{ modo }}" maxlength="500" rows="3" required></textarea>
+      <div class="linha">
+        {% if modo == 'quantica' %}
+        <label class="lado">Medições <select name="shots">{% for s in shots %}<option value="{{ s }}"{% if s == 4096 %} selected{% endif %}>{{ '{:,}'.format(s).replace(',', '.') }}</option>{% endfor %}</select></label>
+        {% endif %}
+        <button class="acao">Responder</button>
+      </div>
+    </form>
+    <p class="mini">Exemplos por token</p>
+    <div class="fichas"></div>
+  </div>
+  <div class="cartao resposta" aria-live="polite"></div>
+  <div class="cartao evidencia"></div>
+</section>
+{% endmacro %}
+
+<main>
+  <div id="p-classica" role="tabpanel" aria-labelledby="aba-classica">
+    {{ atendimento('classica') }}
+    {% if not gestor %}
+    <h2 class="secao">Meus pedidos</h2>
+    <section class="cartao"><div class="rolagem" id="pedidos"></div>
+      <p class="nota">A nota fiscal é uma demonstração em PDF, sem valor fiscal.</p></section>
+    {% else %}
+    <h2 class="secao">Painel de atendimentos</h2>
+    <form class="filtros" id="filtros">
+      <label>Token <select name="categoria"><option value="">Todos</option>{% for k, v in categorias.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Canal <select name="canal"><option value="">Todos</option>{% for c in canais %}<option>{{ c }}</option>{% endfor %}</select></label>
+      <label>Situação <select name="status"><option value="">Todas</option>{% for c in status %}<option>{{ c }}</option>{% endfor %}</select></label>
+      <button type="reset" class="leve">Limpar filtros</button>
+    </form>
+    <div class="kpis" id="kpis"></div>
+    <div class="grade">
+      <section class="cartao"><h3>Atendimentos por token</h3><div id="g-cat"></div></section>
+      <section class="cartao"><h3>Atendimentos abertos por mês em 2026</h3><div id="g-mes"></div></section>
+      <section class="cartao"><h3>Tempo médio até resolver, em horas</h3><div id="g-horas"></div></section>
+      <section class="cartao"><h3>Soluções mais usadas</h3><div id="g-sol"></div></section>
+    </div>
+    <section class="cartao"><h3>Registros no banco</h3><div class="rolagem" id="tabela"></div>
+      <div class="paginas"><button class="leve" id="ant">Anterior</button><span id="pag"></span><button class="leve" id="prox">Próxima</button></div></section>
+    {% endif %}
+  </div>
+
+  <div id="p-quantica" role="tabpanel" aria-labelledby="aba-quantica" hidden>
+    {{ atendimento('quantica') }}
+    <h2 class="secao">O que os circuitos mediram nesta pergunta</h2>
+    <div class="kpis" id="kpis-q"></div>
+    <div class="grade">
+      <section class="cartao"><h3>Fidelidade medida dos 8 documentos mais próximos</h3><div id="g-fid"></div></section>
+      <section class="cartao"><h3>Busca de Grover: chance de medir um documento marcado</h3><div id="g-grover"></div></section>
+      <section class="cartao"><h3>Circuito do swap test</h3>
+        <svg class="circuito" viewBox="0 0 520 190" role="img" aria-label="Um qubit auxiliar recebe Hadamard, controla a troca entre os registros da pergunta e do documento, recebe outro Hadamard e é medido">
+          <g class="fio"><path d="M118 40H500M118 100H500M118 155H500"/><path d="M128 107l10-14M128 162l10-14"/></g>
+          <g class="rot"><text x="8" y="45">Auxiliar |0⟩</text><text x="8" y="105">Pergunta</text><text x="8" y="160">Documento</text><text x="142" y="90">6 qubits</text><text x="142" y="145">6 qubits</text></g>
+          <g class="porta"><rect x="205" y="22" width="36" height="36" rx="4"/><rect x="365" y="22" width="36" height="36" rx="4"/><rect x="440" y="22" width="40" height="36" rx="4"/></g>
+          <g class="letra"><text x="223" y="46">H</text><text x="383" y="46">H</text></g><path class="med" d="M449 48a11 11 0 0 1 22 0M460 48l8-13"/>
+          <path class="ctrl" d="M303 40V155M296 93l14 14M310 93l-14 14M296 148l14 14M310 148l-14 14"/><circle class="ponto" cx="303" cy="40" r="6"/>
+        </svg>
+        <p class="nota">Quanto mais parecidos os textos, maior a chance de o auxiliar sair 0. A fidelidade é 2 × P(0) − 1.</p><p class="nota" id="p0"></p>
+        <p class="nota">Os circuitos são simulados neste servidor, em NumPy, sem computador quântico real. Por isso esta aba mostra como o método funciona, e não ganho de velocidade: o simulador calcula a similaridade de todos os documentos antes da busca de Grover.</p></section>
+      <section class="cartao"><h3>Clássica e quântica nas mesmas perguntas</h3><div class="rolagem" id="comparacao"></div></section>
+    </div>
+  </div>
+</main>
+<footer>Banco em uso: {{ banco }}. {{ '{:,}'.format(n_casos).replace(',', '.') }} atendimentos e {{ n_politicas }} políticas, todos fictícios.{% if llm %} Redação por {{ llm }}.{% endif %} As referências ao CDC são informativas.</footer>
+<div id="dica" role="status" hidden></div>
+<script src="{{ url_for('static', filename='painel.js') }}"></script>
+</body></html>
